@@ -283,10 +283,10 @@ An enterprise has 200 AWS accounts organized by project teams in AWS Organizatio
 
 ### Opciones de respuesta
 
-- A. In the IT management account, deploy an AWS Service Catalog portfolio containing AWS CloudFormation templates with predefined IAM roles, security groups, and KMS keys. Share the portfolio with the entire organization using AWS Organizations integration. In each member account, assign launch constraints using local IAM roles with permission to provision the resources.
-- B. Create an AWS CloudFormation StackSet in the management account with self-managed permissions. Create an AWS Lambda function triggered by an Amazon EventBridge rule on account creation that automatically deploys a landing zone template with standard IAM roles and security groups in every new account across all supported Regions.
-- C. In each member account, create an IAM user for developers with permissions restricted by a permission boundary. Store pre-approved CloudFormation templates in a central Amazon S3 bucket in the management account, and grant member accounts read access through S3 bucket policies using the aws:PrincipalOrgID condition key.
-- D. Use AWS Control Tower to create Account Factory for Terraform (AFT). Configure a centralized pipeline that builds custom AMI images containing pre-configured security agents and network settings, and automatically shares these golden AMIs with all member accounts via Amazon EC2 Image Builder and AWS RAM.
+- A. In each of the 200 accounts, create custom IAM policies for each developer explicitly listing their allowed EC2 and S3 resource ARNs. Automate daily policy updates across all member accounts using an AWS Lambda function reading user-to-project mappings from an Amazon S3 CSV manifest.
+- B. In IAM Identity Center, create a dedicated permission set for every unique CostCenter and Project combination across the enterprise. Assign developers to their corresponding permission sets using automated synchronization with Active Directory security groups.
+- C. In AWS Organizations, attach a Service Control Policy (SCP) to the organization root that denies all EC2 and S3 API actions unless the IAM role session name exactly matches the CostCenter and Project resource tags attached to the target AWS resource.
+- D. In IAM Identity Center, configure Attributes for access control to map CostCenter and Project from the IdP SAML assertion. Create one consolidated permission set conditioned on aws:PrincipalTag matching aws:ResourceTag, deny untagging where tags match, and enforce aws:RequestTag on creation.
 
 
 > [!question]- Ver respuesta y justificación
@@ -315,10 +315,10 @@ A digital media enterprise operates 40 AWS accounts under a single consolidated 
 
 ### Opciones de respuesta
 
-- A. In the AWS Billing console of the management account, navigate to Preferences and turn off discount sharing for all accounts in the Development OU. Keep discount sharing enabled between the FinOps account and accounts in the Production OU, ensuring Savings Plans and Reserved Instances apply strictly to production workloads.
-- B. Create an SCP attached to the Development OU that denies the ec2:RunInstances action for any EC2 instance type that matches the instance families covered by the corporate Savings Plans or Reserved Instances purchased by the FinOps account, forcing developers to use uncovered families.
-- C. Move all accounts in the Development OU out of the current AWS Organization into a completely separate standalone billing structure with individual credit cards and separate invoices, effectively eliminating consolidated billing and discount sharing across environments.
-- D. In AWS Budgets, configure an automated budget action for each account in the Development OU that automatically executes an SSM Automation document to stop all running EC2 instances whenever development usage exceeds a threshold of 500 USD per month.
+- A. In the AWS Billing and Cost Management console of the management account, navigate to Preferences and turn off discount sharing for all accounts in the Development OU. Keep discount sharing enabled between the FinOps account and accounts in the Production OU.
+- B. Create a Service Control Policy (SCP) attached to the Development OU that denies the ec2:RunInstances action for any EC2 instance type or family covered by a corporate Savings Plan or Reserved Instance purchased by the central FinOps account.
+- C. Move all member accounts in the Development OU out of the current AWS Organization into a completely separate standalone billing organization, establishing independent consolidated billing and payment methods outside the corporate FinOps structure.
+- D. In AWS Budgets, configure an automated budget action in each Development account that triggers an AWS Systems Manager Automation runbook to stop running EC2 instances whenever monthly compute usage exceeds 500 dollars per account.
 
 
 > [!question]- Ver respuesta y justificación
@@ -347,10 +347,10 @@ A global retail platform requires a multi-region active-active database layer ac
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon DynamoDB Global Table with replica tables in us-east-1 and eu-west-1. Configure each regional replica table to use a customer managed key (CMK) in its respective Region. The application in each Region writes to its local replica table, and DynamoDB resolves conflicts automatically using the last-writer-wins rule.
-- B. Deploy Amazon Aurora PostgreSQL in us-east-1 as the primary cluster. Create an Aurora cross-region read replica in eu-west-1. In the application code, implement write-forwarding to send all write requests from Europe across trans-Atlantic connections to the US endpoint, while serving local reads from the replica.
-- C. Deploy standalone Amazon DynamoDB tables in each Region. Deploy AWS Lambda functions triggered by DynamoDB Streams in both Regions to replicate item mutations bidirectionally across Regions using cross-region API calls, implementing custom conflict resolution logic based on transaction sequence IDs.
-- D. Deploy Amazon DocumentDB Multi-Region clusters across us-east-1 and eu-west-1 with bidirectional Apache Kafka replication deployed on Amazon EC2 instances in both Regions, configuring Kafka Connect with SASL/SCRAM authentication to synchronize data with sub-second replication latency.
+- A. Deploy Amazon Aurora PostgreSQL in us-east-1 as the primary cluster. Create an Aurora cross-Region read replica in eu-west-1, and enable write-forwarding in the application configuration to send all write requests from Europe to the US primary endpoint.
+- B. Deploy an Amazon DynamoDB Global Table with replica tables in us-east-1 and eu-west-1. Configure each regional replica table to use a customer managed key (CMK) in its respective Region, and configure applications in each Region to write locally.
+- C. Deploy standalone Amazon DynamoDB tables in each Region. Deploy AWS Lambda functions triggered by DynamoDB Streams in both Regions to replicate item changes bidirectionally across Regions using asynchronous cross-region API calls.
+- D. Deploy Amazon DocumentDB Multi-Region clusters across us-east-1 and eu-west-1 with bidirectional Apache Kafka replication deployed on Amazon EC2 instances in both Regions to synchronize document updates across the AWS backbone.
 
 
 > [!question]- Ver respuesta y justificación
@@ -382,10 +382,10 @@ A critical financial application uses an Amazon Aurora PostgreSQL cluster. The c
 
 ### Opciones de respuesta
 
-- A. Configure the ALB with an idle timeout of 60 seconds. Deploy AWS WAF on the ALB with a rate-based rule set to 10,000 requests per 5-minute period. Increase the Auto Scaling group maximum size to 200 instances and change the scaling metric to average CPU utilization with a 40% threshold to absorb traffic bursts.
-- B. Deploy an Amazon CloudFront distribution in front of the ALB. Configure the CloudFront distribution with an origin request policy that forwards all headers, query strings, and cookies, but caches responses for 60 seconds. Enable AWS Shield Advanced on the CloudFront distribution to mitigate volumetric load.
-- C. Deploy an Amazon Simple Queue Service (Amazon SQS) FIFO queue between the web tier and an asynchronous processing tier. Configure the web application to enqueue incoming requests immediately and return an HTTP 202 Accepted response with a polling token. Configure a target tracking scaling policy based on the SQS queue depth.
-- D. Replace the Application Load Balancer with a Network Load Balancer (NLB) operating in cross-zone load balancing mode. Configure Amazon ElastiCache for Redis behind the NLB to cache all incoming POST requests in memory, and configure the EC2 instances to poll Redis for new requests at a fixed rate of 10,000 items per minute.
+- A. Create a manual snapshot of the existing Aurora PostgreSQL cluster. Restore the snapshot into a brand new cluster running the upgraded major version, perform application validation tests, and manually update the application connection strings.
+- B. Use AWS Database Migration Service (AWS DMS) to perform a full load and continuous replication to a newly provisioned Aurora cluster running the upgraded version. Stop the DMS task during the maintenance window and switch application endpoints.
+- C. Use Amazon Aurora Blue/Green Deployments to create a green environment with the target major engine version. Perform validation on the green environment, and initiate switchover while keeping the blue environment intact for instant rollback.
+- D. Modify the existing Aurora PostgreSQL cluster in-place using the AWS CLI modify-db-cluster command with the apply-immediately flag enabled, and monitor the upgrade progress and error logs through Amazon CloudWatch metrics.
 
 
 > [!question]- Ver respuesta y justificación
@@ -414,10 +414,10 @@ A travel booking portal operates on an Amazon EKS cluster in us-east-1. The port
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon Aurora Global Database with the primary DB cluster in us-east-1 and a secondary DB cluster in us-west-2. Deploy the application on Amazon EC2 instances in both Regions behind regional ALBs. Use Route 53 with a latency-based routing policy. In the event of an outage, promote the secondary cluster to primary using the Aurora console or AWS CLI.
-- B. Deploy Amazon RDS for PostgreSQL in us-east-1 with Multi-AZ enabled. Create a cross-region read replica in us-west-2. Configure an AWS Lambda function triggered by Route 53 health check failures to promote the cross-region read replica to standalone primary, update the application configuration, and perform DNS failover.
-- C. Deploy an Amazon Aurora PostgreSQL Multi-AZ cluster in us-east-1. Configure AWS Backup to take automated hourly snapshots of the Aurora cluster and copy them to us-west-2. In the event of a disaster, use an AWS CloudFormation template to restore the cluster from the latest snapshot in us-west-2 and launch the application fleet.
-- D. Deploy standalone Amazon Aurora PostgreSQL clusters in both us-east-1 and us-west-2. Use AWS Database Migration Service (AWS DMS) with continuous change data capture (CDC) to replicate data bidirectionally between both clusters. Use Amazon Route 53 weighted routing with equal weights to distribute traffic evenly across both Regions.
+- A. Provision a standby Amazon EKS cluster in eu-central-1. Deploy a GitOps operator in both clusters synchronizing deployments from the Git repository, and use Amazon Route 53 Application Recovery Controller (ARC) routing controls for automated failover.
+- B. Create an AWS Lambda function triggered by Amazon CloudWatch alarms during a regional failure to execute aws eks create-cluster via the AWS CLI in eu-central-1 and deploy all Kubernetes application manifests using automated kubectl scripts.
+- C. Use AWS Backup to take hourly snapshots of the Amazon EKS cluster worker node EBS volumes in us-east-1. In the event of a regional disaster, copy and restore the EBS volumes in eu-central-1 and launch new EC2 worker nodes.
+- D. Deploy a single Amazon EKS control plane in us-east-1 spanning worker nodes across both us-east-1 and eu-central-1 over an inter-region VPC peering connection, configuring pod topology spread constraints to balance replicas across Regions.
 
 
 > [!question]- Ver respuesta y justificación
@@ -446,10 +446,10 @@ An enterprise B2B service exposes a REST API to external corporate partners. To 
 
 ### Opciones de respuesta
 
-- A. Create an Amazon S3 bucket with S3 Versioning enabled. Configure a lifecycle rule to transition objects to S3 Glacier Flexible Retrieval after 30 days and to S3 Glacier Deep Archive after 90 days. Enable S3 Object Lock in governance mode with a retention period of 7 years, allowing administrators to modify retention settings if compliance mandates change.
-- B. Create an Amazon S3 bucket with S3 Versioning and S3 Object Lock enabled in compliance mode with a retention period of 7 years. Configure an S3 Lifecycle rule to transition objects to S3 Glacier Flexible Retrieval after 30 days and to S3 Glacier Deep Archive after 90 days. Restrict bucket policy permissions to prevent deletion before the retention period expires.
-- C. Deploy an Amazon S3 bucket and attach a bucket policy that denies s3:DeleteObject and s3:DeleteObjectVersion with a condition matching the current timestamp against the object creation date plus 7 years. Configure a lifecycle rule to transition objects to S3 Glacier Instant Retrieval after 30 days and S3 One Zone-IA after 90 days.
-- D. Create an AWS Backup backup vault with AWS Backup Vault Lock enabled in compliance mode. Configure a daily backup plan that copies files from an Amazon EFS file system to the vault, with a lifecycle rule to move recovery points to cold storage after 30 days and retain them for 7 years, disallowing early deletion by any user.
+- A. Deploy an Application Load Balancer in public subnets configured with a mutual TLS (mTLS) listener. Route partner traffic directly to private EC2 instances, and use AWS Systems Manager Parameter Store with an EC2 cron job to rotate database passwords monthly.
+- B. Deploy an Amazon CloudFront distribution with AWS WAF attached. Configure CloudFront origin request policies to forward and validate partner client certificates at the edge, and store database credentials in an Amazon S3 bucket encrypted with SSE-S3.
+- C. Configure a Network Load Balancer with TLS termination and forward client certificates to backend EC2 instances via custom HTTP headers. Store database credentials in AWS Secrets Manager and trigger periodic EC2 reboots via EventBridge to reload them.
+- D. Deploy an Amazon API Gateway regional REST API with a custom domain configured for mTLS using an S3 truststore and AWS WAF attached. Route traffic via a VPC Link to an internal NLB, and store credentials in Secrets Manager with automatic Lambda rotation.
 
 
 > [!question]- Ver respuesta y justificación
@@ -478,10 +478,10 @@ An e-commerce platform processes high-priority order requests that must be proce
 
 ### Opciones de respuesta
 
-- A. In the application code, use the AWS SDK to retrieve credentials from AWS Systems Manager Parameter Store SecureString parameters at startup. Configure a Lambda function to rotate the credentials in both the database and Parameter Store every 30 days, and restart the EC2 instances through SSM Run Command to pick up the new credentials.
-- B. Store the database credentials in AWS Secrets Manager. Configure automatic rotation for the secret every 30 days using the built-in Secrets Manager rotation Lambda function for Aurora MySQL. Update the application to retrieve the credentials from Secrets Manager using the caching client library and attach an IAM role to the EC2 instances granting secretsmanager:GetSecretValue.
-- C. Enable IAM database authentication on the Amazon Aurora MySQL DB cluster. Modify the application code to generate IAM database authentication tokens dynamically using the AWS SDK for each new database connection. Grant the EC2 instance profile an IAM policy allowing rds-db:connect to the specific database user.
-- D. Store database credentials encrypted with AWS KMS customer managed keys (CMK) inside the EC2 instance user data script. Configure a monthly CloudWatch alarm that invokes an AWS Step Functions state machine to update the user data script, rotate the database password, and execute an AMI rolling deployment of the Auto Scaling group.
+- A. Publish orders to an Amazon Kinesis Data Stream. Configure a Lambda event source mapping with a batch size of 10, and implement custom application logic to verify idempotency keys in Amazon DynamoDB before processing each order record.
+- B. Send orders to an Amazon SQS FIFO queue with a Dead Letter Queue (DLQ) configured with maxReceiveCount set to 5. Enable ReportBatchItemFailures on the Lambda event source mapping and return only the failed message IDs in batchItemFailures.
+- C. Send orders to an Amazon SQS Standard queue. Configure a Lambda trigger with a batch size of 10, and inside the function catch block programmatically delete all successfully processed messages from the queue except the failed message ID.
+- D. Send orders to an Amazon SNS FIFO topic that fans out to 10 standard Amazon SQS queues. Configure separate AWS Lambda consumer functions to process one queue per worker with exponential backoff retry policies.
 
 
 > [!question]- Ver respuesta y justificación
@@ -510,10 +510,10 @@ A biotechnology research institute runs genomic sequencing workloads on a cluste
 
 ### Opciones de respuesta
 
-- A. Deploy the web tier into a public subnet and the application tier into a private subnet within the same VPC. Configure Security Group rules on the application tier to allow inbound traffic only from the web tier Security Group ID. Configure Network ACLs on the private subnet to allow inbound traffic from the public subnet CIDR block only.
-- B. Create two separate VPCs: a Web VPC and an App VPC. Establish a VPC peering connection between the two VPCs. In the App VPC, configure the application tier Security Group to reference the Web VPC security group ID as the source for inbound traffic on the application port, and update the route tables accordingly.
-- C. Deploy the web tier in a public subnet and the application tier in a private subnet. Create an AWS Network Firewall endpoint in an inspection subnet between the two tiers. Configure stateful 5-tuple firewall rules to inspect all traffic between the web subnet and application subnet, and disable intra-VPC route propagation.
-- D. Deploy the application tier behind an internal Application Load Balancer. In the web tier, configure AWS WAF rules to inspect outbound traffic heading to the application tier. Configure an AWS PrivateLink endpoint service for the internal ALB and establish interface VPC endpoints in the web tier subnets.
+- A. Deploy an Amazon FSx for Lustre persistent file system linked to the Amazon S3 bucket with an automated data repository association (DRA) to import and export changes. Mount the FSx for Lustre file system across all EC2 worker instances.
+- B. Deploy an Amazon Elastic File System (EFS) file system with General Purpose performance mode and provisioned throughput. Mount the EFS file system via NFS on all EC2 instances and run a scheduled rsync script to transfer files to Amazon S3.
+- C. Create an Amazon EBS Provisioned IOPS SSD (io2 Block Express) volume of 64 TB. Attach the EBS volume to a primary EC2 instance and share the storage volume across the compute cluster using a Samba Windows network file share.
+- D. Configure EC2 instances with local NVMe Instance Store SSDs. Develop a custom daemon that continuously downloads input objects from Amazon S3 using the AWS CLI and uploads genomic analysis results using multipart uploads.
 
 
 > [!question]- Ver respuesta y justificación
@@ -542,10 +542,10 @@ A digital photography company processes over 500,000 raw image uploads daily. Th
 
 ### Opciones de respuesta
 
-- A. Deploy a fleet of Amazon EC2 c5n.18xlarge instances in an Auto Scaling group distributed across three Availability Zones. Configure an Amazon EFS file system with Provisioned Throughput mode mounted across all instances. Use TCP communication for inter-node MPI messaging and configure jumbo frames (MTU 9000) on all network interfaces.
-- B. Deploy Amazon EC2 instances with Elastic Fabric Adapter (EFA) enabled within a cluster placement group in a single Availability Zone. Use an Amazon FSx for Lustre file system linked to an Amazon S3 bucket for high-performance parallel POSIX storage, and execute the MPI jobs using the Libfabric interface.
-- C. Use AWS Batch with AWS Fargate compute environments configured with maximum vCPU and memory allocations. Configure an Amazon FSx for OpenZFS file system attached to the Fargate tasks, and configure AWS Step Functions to orchestrate parallel map tasks across 10,000 concurrent containers in multiple Regions.
-- D. Deploy Amazon EC2 instances within a spread placement group across multiple Availability Zones to ensure physical hardware isolation. Attach Amazon EBS io2 Block Express volumes with 256,000 IOPS to each instance, and configure an internal Network Load Balancer with cross-zone load balancing to distribute MPI network packets.
+- A. Configure an Amazon S3 event notification to invoke AWS Lambda functions for all uploaded images. Run the Lambda functions with maximum memory allocation (10,240 MB) and configure Provisioned Concurrency to absorb evening peak traffic.
+- B. Deploy Amazon EKS worker nodes on EC2 On-Demand instances using an Auto Scaling group managed by the Kubernetes Cluster Autoscaler with a fixed minimum size of 20 instances. Store all raw and processed images in S3 Standard.
+- C. Send S3 upload events to an Amazon SQS queue. In the EKS cluster, deploy Karpenter to provision diverse EC2 Spot instances based on queue depth, and configure an S3 Lifecycle rule to transition raw images to S3 Intelligent-Tiering immediately.
+- D. Purchase 3-year EC2 Reserved Instances sized for the evening peak processing capacity. Configure the Kubernetes worker pods with static CPU and memory requests and deploy them onto dedicated EC2 hosts with S3 Standard storage.
 
 
 > [!question]- Ver respuesta y justificación
@@ -574,10 +574,10 @@ An enterprise has a global cloud footprint across 4 AWS Regions and 6 on-premise
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon CloudFront distribution in front of the Application Load Balancer. Configure CloudFront origin request policies to cache static media files at CloudFront Edge locations. Configure CloudFront with AWS WAF rate-based rules to protect against traffic spikes, and configure origin shield in the nearest Region to reduce origin load.
-- B. Deploy AWS Global Accelerator and create an accelerator with two static Anycast IP addresses. Create an endpoint group for the AWS Region where the Application Load Balancer is deployed and attach the ALB as the endpoint. Configure client applications to connect to the Global Accelerator Anycast IP addresses instead of the ALB DNS name.
-- C. Configure Amazon Route 53 with an IP-based routing policy that maps client IP ranges to the closest AWS Region. Configure AWS Direct Connect connections with public virtual interfaces in major metropolitan centers worldwide, and route global internet traffic over the Direct Connect connections directly to the ALB.
-- D. Deploy an Application Load Balancer in each major geographical AWS Region. Configure inter-region VPC peering between all regional VPCs and the primary application VPC. In Amazon Route 53, configure a latency-based routing policy pointing to the regional ALBs, and enable cross-zone load balancing on all target groups.
+- A. Deploy a full mesh of inter-region VPC peering connections across all 4 Regions and member accounts. Configure Security Groups in every VPC using managed IP prefix lists to restrict network traffic between Development and Production CIDR blocks.
+- B. Deploy AWS Cloud WAN with a global core network policy defining segments for Production, Development, and SharedServices. Configure policy routing to isolate Production and Development while allowing both to reach SharedServices, attaching VPCs and Direct Connect gateways.
+- C. Deploy an AWS Transit Gateway in each Region and peer all Transit Gateways in a full mesh. Create separate route tables for Production and Development in each gateway, and use AWS Systems Manager scripts to synchronize route entries between Regions.
+- D. Deploy an AWS Network Firewall endpoint inside every production and development VPC across all accounts. Configure stateful firewall rule groups locally in each account to inspect and drop any packets originating from unapproved environment CIDRs.
 
 
 > [!question]- Ver respuesta y justificación
@@ -606,10 +606,10 @@ A banking institution is designing an event-driven architecture that ingests fin
 
 ### Opciones de respuesta
 
-- A. Store API keys as plain-text secrets in AWS Systems Manager Parameter Store. Configure Amazon API Gateway with an AWS Lambda authorizer that retrieves all API keys from Parameter Store on every request and validates the incoming Authorization header against the cached in-memory dictionary.
-- B. Use Amazon API Gateway usage plans and API keys. Associate each client's API key with a usage plan that defines the required throttling rate (requests per second) and burst limits. Require clients to pass the x-api-key header in all requests, and attach an Amazon Cognito user pool authorizer to manage authentication.
-- C. Deploy an AWS WAF Web ACL associated with the Amazon API Gateway stage. Create a rate-based rule for each client that inspects the client's source IP address and blocks requests exceeding 1,000 requests per 5-minute evaluation period. Configure AWS Shield Advanced to absorb layer 7 distributed denial-of-service traffic.
-- D. Configure an Amazon SQS FIFO queue in front of the API Gateway integrations. Configure client applications to submit requests with their API key as a message attribute. Use an AWS Lambda consumer function that processes messages at a throttled rate per client key and writes responses back to individual client S3 buckets.
+- A. Deploy an Amazon API Gateway endpoint in both us-east-1 and us-west-2 writing events directly to a regional Amazon Kinesis Data Stream, and configure an Amazon Route 53 latency-based routing record pointing to both API Gateway endpoints.
+- B. Create a custom Amazon EventBridge event bus in each Region. Configure a scheduled AWS Lambda function that periodically tests the primary event bus and updates Amazon Route 53 DNS records via the AWS SDK whenever failures are detected.
+- C. Deploy an Amazon SQS queue in each Region behind a regional Application Load Balancer to receive mobile transaction events, and configure inter-region VPC peering to continuously synchronize queue state across both Regions.
+- D. Create an Amazon EventBridge global endpoint spanning event buses in us-east-1 and us-west-2. Associate an Amazon Route 53 health check to automate failover between buses, and direct mobile clients to publish events to the global endpoint.
 
 
 > [!question]- Ver respuesta y justificación
@@ -638,10 +638,10 @@ A gaming platform requires an in-memory data store for live player sessions and 
 
 ### Opciones de respuesta
 
-- A. Deploy Amazon ElastiCache for Memcached with 10 nodes distributed across multiple Availability Zones. Configure the application to use the Memcached auto-discovery mechanism, and implement consistent hashing in the application client to distribute cached database queries evenly across all nodes.
-- B. Deploy an Amazon DynamoDB table in front of the PostgreSQL database. Use AWS Database Migration Service (AWS DMS) with continuous change data capture (CDC) to stream updates from PostgreSQL to DynamoDB. Configure the application to read exclusively from DynamoDB and write to PostgreSQL.
-- C. Deploy an Amazon ElastiCache for Redis (cluster mode enabled) replication group across multiple Availability Zones with automatic failover and read replicas. Configure the application with a cache-aside strategy: query ElastiCache first; on a cache miss, query PostgreSQL and populate ElastiCache with a TTL; update or invalidate the cache on database writes.
-- D. Deploy Amazon CloudFront in front of the PostgreSQL database using an internal Network Load Balancer as the custom origin. Configure CloudFront with a caching policy that caches SQL query responses for 300 seconds, and configure an AWS Lambda@Edge function to parse SQL statements and generate cache keys.
+- A. Deploy Amazon MemoryDB for Redis with Multi-AZ enabled to provide microsecond read latency, sub-millisecond write latency, and durable in-memory storage backed by a Multi-AZ transactional log.
+- B. Deploy Amazon ElastiCache for Memcached with Multi-AZ replication enabled across Availability Zones to cache player session state and power real-time sorted game leaderboards in memory.
+- C. Deploy Amazon DynamoDB with DynamoDB Accelerator (DAX) in front of the database tables to provide native Redis-compatible sorted sets and microsecond write durability across Availability Zones.
+- D. Deploy Amazon RDS for PostgreSQL configured with an in-memory tempfs storage engine across multiple Availability Zones to deliver microsecond session reads and durable leaderboard persistence.
 
 
 > [!question]- Ver respuesta y justificación
@@ -670,10 +670,10 @@ An online catalog application uses an Amazon OpenSearch Service domain in us-eas
 
 ### Opciones de respuesta
 
-- A. Create an Amazon S3 Lifecycle rule to transition objects to S3 Standard-Infrequent Access (S3 Standard-IA) after 30 days and to S3 Glacier Flexible Retrieval after 90 days. Configure S3 Intelligent-Tiering for all incoming objects and set an expiration rule to permanently delete all objects after 365 days.
-- B. Create an Amazon S3 Lifecycle rule that transitions objects to S3 Standard-Infrequent Access (S3 Standard-IA) after 30 days and transitions objects to S3 Glacier Deep Archive after 90 days. Keep expiration rules disabled to ensure data is retained indefinitely according to corporate archival policy.
-- C. Create an Amazon S3 Lifecycle rule that transitions objects directly to S3 Glacier Instant Retrieval after 30 days and to S3 One Zone-IA after 90 days. Configure S3 Batch Operations to periodically move files smaller than 128 KB back to S3 Standard to avoid minimum storage charges.
-- D. Deploy an AWS Lambda function triggered by Amazon EventBridge scheduled rules every 24 hours. Use the Lambda function to scan S3 bucket inventory reports, calculate the age of each object, and copy objects older than 30 days to S3 Glacier Deep Archive using the Amazon S3 PutObject API with a Glacier storage class header.
+- A. Schedule hourly automated snapshots of the primary OpenSearch domain to an Amazon S3 bucket in us-east-1. Enable S3 Cross-Region Replication (CRR) to copy snapshots to us-west-2, and restore a new OpenSearch domain from the snapshot if a disaster occurs.
+- B. Configure an Amazon Kinesis Data Firehose delivery stream in us-east-1 configured with dual destination endpoints that index and write all incoming catalog documents concurrently to both regional OpenSearch domains.
+- C. Provision an Amazon OpenSearch Service domain in us-west-2 and establish a cross-cluster connection. Configure Cross-Cluster Replication (CCR) for the catalog indexes, monitor replication lag, and use follower indexes for immediate read failover.
+- D. Deploy an AWS Lambda function triggered by Amazon CloudWatch Logs subscription filters to read newly indexed documents from the primary OpenSearch domain and re-index them asynchronously into the secondary domain.
 
 
 > [!question]- Ver respuesta y justificación
@@ -705,10 +705,10 @@ A security audit across 80 accounts in AWS Organizations revealed hundreds of un
 
 ### Opciones de respuesta
 
-- A. Migrate the promotional clickstream data stream to Amazon SQS FIFO queues with provisioned message deduplication IDs. Configure the GPS data stream to use Amazon Kinesis Data Streams in on-demand mode. Create separate cost allocation tags on each queue and stream, and analyze costs using AWS Cost Explorer.
-- B. Configure the GPS data stream to use Amazon Kinesis Data Streams in provisioned mode with an appropriate shard count. Configure the promotional clickstream data stream to use Amazon Kinesis Data Streams in on-demand mode. Apply unique cost allocation tags to each data stream, and activate the tags in the AWS Billing console for independent cost tracking.
-- C. Configure both data streams to use Amazon Kinesis Data Streams in provisioned capacity mode. Configure an Application Auto Scaling policy on the promotional stream that scales shard capacity up based on incoming bytes metrics, and configure a scheduled scaling policy to handle marketing campaign windows.
-- D. Configure both data streams to use Amazon Managed Streaming for Apache Kafka (Amazon MSK) with tiered storage enabled. Deploy a 3-broker cluster across multiple Availability Zones, and use separate Kafka topics for GPS and clickstream data. Track costs by analyzing broker disk utilization metrics in CloudWatch.
+- A. Create an IAM policy attached to all IAM users and roles across all 80 accounts that denies ec2:RunInstances unless the Encrypted:true condition parameter is present. Manually detach, snapshot, and re-encrypt existing volumes during scheduled weekend windows.
+- B. Enable default EBS encryption per Region across all accounts using Quick Setup with a regional KMS CMK. Attach an SCP denying ec2:RunInstances for unencrypted volumes, and use Systems Manager Automation to snapshot, encrypt, and replace existing volumes.
+- C. Deploy AWS KMS key policies across all member accounts with explicit condition keys denying ec2:CreateVolume when encryption is disabled, and rely on Amazon Macie scheduled discovery jobs to detect and report unencrypted EBS volumes.
+- D. Deploy an AWS Config organization rule detecting unencrypted EBS volumes and configure an automatic remediation action using Systems Manager Automation that immediately terminates any EC2 instance attached to an unencrypted volume.
 
 
 > [!question]- Ver respuesta y justificación
@@ -737,10 +737,10 @@ A microservices application running on AWS Lambda functions interacts with an Am
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon EC2 Auto Scaling mixed instances group. Use 20% On-Demand Instances as the base capacity and Spot Instances for the remaining 80% of capacity. Configure the application to store processing checkpoints in Amazon DynamoDB every 10 minutes. Resume processing from the last checkpoint if Spot Instances are interrupted.
-- B. Deploy the application on 100% Spot Instances across multiple Availability Zones using the capacity-optimized allocation strategy. Attach Amazon EBS io2 Block Express volumes to each instance to store the application state locally, and configure EBS fast snapshot restore to recover state upon Spot interruption.
-- C. Purchase 1-year Standard Reserved Instances for 100% of the cluster capacity with no upfront payment. Configure the batch processing application to store intermediate state on an Amazon EFS file system with Provisioned Throughput mode mounted across all instances.
-- D. Use AWS Batch with an unmanaged compute environment consisting of On-Demand Instances. Configure the application to store processing checkpoints in an Amazon S3 bucket using multipart uploads every 30 minutes, and re-launch the entire batch job from the beginning if any single instance fails.
+- A. Increase the max_connections parameter in the Aurora DB cluster parameter group to the maximum allowed value and vertically scale the DB instance class to a larger memory-optimized size.
+- B. Migrate the microservices from AWS Lambda to Amazon EC2 instances running inside an Auto Scaling group with local application-level connection pooling configured in the web server tier.
+- C. Deploy an Amazon DynamoDB table in front of Amazon Aurora to buffer all incoming SQL queries, and use a scheduled AWS Lambda cron function to flush pending transactions to Aurora.
+- D. Deploy an Amazon RDS Proxy between the AWS Lambda functions and the Amazon Aurora PostgreSQL cluster, configuring all Lambda functions to connect to the RDS Proxy endpoint instead of the direct cluster endpoint.
 
 
 > [!question]- Ver respuesta y justificación
@@ -769,10 +769,10 @@ A legacy web application runs on four Amazon EC2 instances behind an Application
 
 ### Opciones de respuesta
 
-- A. In AWS Compute Optimizer, export the rightsizing recommendations report for the organization. Run an automated AWS Systems Manager Automation runbook that immediately downsizes all flagged EC2 instances, reduces EBS volume sizes by 50%, and switches all RDS DB instances to Burstable (t4g) instance types across all accounts.
-- B. In the management account, enable AWS Compute Optimizer for the entire AWS Organization. Install the Amazon CloudWatch unified agent on all EC2 instances to collect memory metrics (mem_used_percent). Review Compute Optimizer recommendations in the management account, filter by projected cost savings, and apply rightsizing recommendations during planned maintenance windows.
-- C. In AWS Trusted Advisor, review the Low Utilization Amazon EC2 Instances check across all member accounts. Deploy an Amazon EventBridge rule in each account that runs a Lambda function every weekend to stop any EC2 instance whose average CPU utilization remained below 20% during the preceding 7 days.
-- D. Purchase 3-year Compute Savings Plans for the entire historical baseline spend across all 50 accounts. Because Compute Savings Plans apply automatically to EC2, Fargate, and Lambda usage regardless of instance size or utilization, rightsizing individual resources is unnecessary.
+- A. Refactor the application to store session state externally in an Amazon DynamoDB table or Amazon ElastiCache cluster, and deploy the EC2 instances across multiple Availability Zones inside an Auto Scaling group with target tracking policies.
+- B. Enable sticky sessions (session affinity) on the Application Load Balancer target group, increase the idle timeout to 3600 seconds, and launch two additional EC2 instances inside the same Availability Zone to absorb load.
+- C. Configure Amazon Elastic Block Store (EBS) Multi-Attach on a Provisioned IOPS io2 volume and mount it across all four EC2 instances to share the in-memory session state file system across the web tier.
+- D. Use AWS Application Migration Service (AWS MGN) to consolidate the four EC2 instances into a single high-memory bare-metal EC2 instance offering 99.99% hardware reliability without modifying session handling.
 
 
 > [!question]- Ver respuesta y justificación
@@ -801,10 +801,10 @@ An enterprise operates 2,000 Amazon EC2 instances, 500 EBS volumes, and 300 Lamb
 
 ### Opciones de respuesta
 
-- A. In the AWS Billing and Cost Management console of the management account, enable AWS Cost Anomaly Detection with a separate monitor for each AWS account. Configure an alert subscription with an immediate threshold of 100 USD that sends email notifications to the cloud operations team and publishes to an Amazon SNS topic.
-- B. Create an Amazon CloudWatch billing alarm in us-east-1 in the management account based on the EstimatedCharges metric. Configure the alarm threshold to 10% above the previous month's total bill, and configure the alarm action to trigger an Amazon SNS notification to the operations team.
-- C. In AWS Budgets, create a cost budget for each account with a threshold set to 120% of historical average spend. Configure the budget to trigger a Budget Action that applies an SCP denying ec2:RunInstances and rds:CreateDBInstance whenever the budget threshold is breached.
-- D. Configure a recurring daily Amazon Athena query on the AWS Cost and Usage Report (CUR) stored in Amazon S3. When the query detects a cost variance greater than 15% between consecutive days for any service, invoke an AWS Lambda function that posts an alert to a company Slack channel.
+- A. Deploy custom Python scripts on cron schedules in every member account that invoke the EC2 DescribeInstances and CloudWatch GetMetricStatistics APIs, calculate average utilization, and store JSON reports in a central S3 bucket.
+- B. Configure Amazon CloudWatch anomaly detection bands on every EC2 instance CPU metric across all 50 accounts and set up CloudWatch alarms that trigger AWS Lambda functions to stop underutilized instances.
+- C. Enable AWS Compute Optimizer in the management account for the entire AWS Organization, configure automated export of recommendations to a central Amazon S3 bucket in a FinOps account, and visualize findings in Amazon QuickSight.
+- D. In AWS Cost Explorer, manually generate monthly Rightsizing Recommendations Reports for each of the 50 individual member accounts, download the CSV spreadsheets, and aggregate the findings locally.
 
 
 > [!question]- Ver respuesta y justificación
@@ -833,10 +833,10 @@ An enterprise manages a hybrid fleet of 600 Linux and Windows servers operating 
 
 ### Opciones de respuesta
 
-- A. Convert the existing Aurora MySQL cluster to an Aurora Serverless v2 cluster. Set the minimum capacity to 0.5 ACUs and the maximum capacity to 128 ACUs. Because Aurora Serverless v2 scales down instantly during periods of zero traffic, read replicas are not required to meet cost and availability requirements.
-- B. Deploy an Amazon Aurora Serverless v2 cluster with a primary writer instance and an Aurora Serverless v2 reader instance configured in a second Availability Zone for high availability. Set the minimum ACUs to 0.5 and the maximum ACUs to 64. Configure the application to use the Aurora cluster endpoint for writes and the reader endpoint for reads.
-- C. Deploy an Amazon RDS for MySQL Multi-AZ DB instance with an db.r6g.4xlarge instance type. Purchase a 1-year Standard Reserved DB Instance to minimize hourly costs. Configure an Application Auto Scaling scheduled policy to scale the instance type down to db.t4g.medium during the 8-hour low-traffic periods every night.
-- D. Deploy an Amazon DynamoDB table with on-demand capacity mode. Use AWS Database Migration Service (AWS DMS) to replicate data continuously from Aurora to DynamoDB. Configure the reporting microservice to read from DynamoDB, and shut down the Aurora database cluster during the 8-hour low-traffic window.
+- A. Deploy Ansible Tower on an Amazon EC2 instance in a public subnet. Install OpenSSH on all Windows and Linux on-premises servers and execute automated OS patch playbooks over the public Internet.
+- B. Install the SSM Agent on all EC2 and on-premises servers using hybrid activations. Configure Systems Manager Patch Manager with custom Linux and Windows baselines, schedule Maintenance Windows, and monitor results in the Compliance dashboard.
+- C. Use AWS Systems Manager Run Command to manually execute shell scripts and PowerShell update commands across all 600 Linux and Windows instances during the first weekend of every month.
+- D. Deploy AWS CodeDeploy agents on all on-premises servers and EC2 instances, create deployment groups separated by operating system, and push OS security patch packages continuously via AWS CodePipeline.
 
 
 > [!question]- Ver respuesta y justificación
@@ -865,10 +865,10 @@ A financial company operates 70 AWS accounts in AWS Organizations. The company m
 
 ### Opciones de respuesta
 
-- A. In AWS Systems Manager Parameter Store, store the allowed VPC CIDR blocks in a parameter list. Configure a nightly Lambda function that runs describe-vpcs across all accounts, compares VPC CIDRs against the allowed list, and automatically terminates any VPC containing overlapping IP address ranges.
-- B. Deploy an Amazon DynamoDB table in a central networking account to maintain an IP address registry. Configure an AWS Service Catalog product for VPC creation that invokes an AWS Lambda custom resource to query DynamoDB, allocate an available CIDR block, and register the new VPC allocation atomically.
-- C. Use Amazon VPC IP Address Manager (IPAM). Create an IPAM instance in a delegated administrator account and share it with the organization via AWS RAM. Define top-level and regional pools with non-overlapping CIDR blocks. Configure IPAM allocation rules and netmask constraints, and require member accounts to provision VPCs from the IPAM pools.
-- D. Create an SCP on the organization root that specifies an Allow effect on ec2:CreateVpc only if the request contains an aws:RequestTag/NetworkApproved tag. In each account, require network engineers to manually review VPC creation requests and apply the tag only after verifying that the requested CIDR does not overlap.
+- A. In each of the 70 accounts, deploy Amazon OpenSearch Service to ingest VPC Flow Logs and CloudTrail logs, and run custom Python query scripts to compare source IP addresses against open-source threat intelligence lists.
+- B. Enable Amazon Macie across all 70 member accounts and configure an AWS Lambda function triggered by Macie findings to immediately stop EC2 instances whenever sensitive data exposure is detected.
+- C. Deploy AWS WAF in each member account and configure custom rate-based rules on all VPCs to block IP addresses generating abnormal outbound HTTP or DNS traffic patterns.
+- D. Designate a security account as GuardDuty delegated administrator with auto-enable for new accounts. Route high-severity findings via EventBridge to an AWS Step Functions workflow that quarantines the instance security group and revokes IAM sessions.
 
 
 > [!question]- Ver respuesta y justificación
@@ -897,10 +897,10 @@ An online retail application is built using a microservices architecture running
 
 ### Opciones de respuesta
 
-- A. In the management account, enable AWS IAM Access Analyzer for the entire organization with an unused access analyzer. Configure a 90-day tracking period to identify unused IAM roles, access keys, and permissions. Use the IAM Access Analyzer policy generation feature with CloudTrail logs to generate right-sized, least-privilege replacement policies.
-- B. Deploy a custom AWS Lambda function in each of the 60 accounts using AWS CloudFormation StackSets. Schedule the function to run monthly, download the IAM credential report, analyze the password_last_used and access_key_1_last_used fields, and delete any IAM role that has not been assumed within the last 90 days.
-- C. In AWS Security Hub, review the findings generated by the CIS AWS Foundations Benchmark standard related to IAM credentials. Deploy an automated remediation action using AWS Systems Manager Automation that revokes active sessions and attaches an inline Deny policy to any IAM role flagged as non-compliant by Security Hub.
-- D. Enable Amazon GuardDuty in each member account with IAM protection enabled. Create an Amazon EventBridge rule that detects any IAM entity exhibiting anomalous API activity or attempting to use unused administrative permissions, and trigger an AWS Step Functions workflow that immediately deletes the over-permissive IAM policies.
+- A. Instrument microservices with AWS X-Ray SDK or AWS Distro for OpenTelemetry (ADOT), enable active tracing on Lambda and ECS tasks, and analyze the X-Ray Service Map and traces to pinpoint downstream latency bottlenecks.
+- B. Increase the provisioned read and write capacity units on all Amazon DynamoDB tables to 10,000 RCU/WCU and enable DynamoDB Streams to isolate database throttling across microservices.
+- C. Enable Amazon CloudWatch Detailed Monitoring at 1-minute resolution on all underlying EC2 container hosts and configure VPC Flow Logs with 1-minute aggregation intervals across all subnets.
+- D. Configure Amazon CloudWatch Synthetics canaries to send simulated checkout requests every minute and archive full HTTP response codes and headers inside a central Amazon S3 bucket.
 
 
 > [!question]- Ver respuesta y justificación
@@ -929,10 +929,10 @@ An analytics platform ingests 50 TB of telemetry log files daily into an Amazon 
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon CloudWatch agent on each web server instance to tail the Apache/Nginx access logs and stream them to CloudWatch Logs. Configure CloudWatch metric filters to count HTTP 4xx and 5xx error rates, and configure an alarm that triggers an Auto Scaling policy when error counts exceed 100 within a 1-minute window.
-- B. Deploy Amazon CloudWatch Synthetics canaries that continuously send HTTP GET and POST requests to the web application endpoints every 1 minute. Configure the canaries to take screenshots and validate response status codes. Create CloudWatch composite alarms on canary failure metrics that notify the operations team via Amazon SNS.
-- C. Enable VPC Flow Logs on all subnets hosting the web application instances, publishing records to Amazon S3. Configure an Amazon Athena workgroup with scheduled queries running every 5 minutes to identify dropped TCP connections, and invoke an AWS Lambda function to publish alerts to an Amazon SNS topic.
-- D. Deploy AWS X-Ray daemon on all web server instances and instrument the web application code with the AWS X-Ray SDK. Configure X-Ray sampling rules to record 100% of all user transactions. Configure AWS Lambda functions to continuously poll the X-Ray GetTraceSummaries API and alert on latency regressions.
+- A. Keep telemetry files in S3 Standard for 7 days, transition objects to S3 Standard-IA at day 8 and to S3 Glacier Flexible Retrieval at day 90, and configure a lifecycle rule to abort incomplete multipart uploads after 7 days.
+- B. Keep telemetry files in S3 Standard for 90 days, transition objects directly to S3 Glacier Deep Archive at day 91, and run a scheduled AWS CLI script to manually delete incomplete multipart uploads.
+- C. Keep telemetry files in S3 Standard for 7 days, transition objects to S3 Glacier Instant Retrieval at day 8 and to S3 Glacier Deep Archive at day 90, and configure an S3 Lifecycle rule to abort incomplete multipart uploads after 7 days.
+- D. Transition all incoming telemetry objects immediately upon ingestion to S3 Glacier Instant Retrieval, and enable S3 Object Lock in compliance mode with a mandatory 7-year retention period.
 
 
 > [!question]- Ver respuesta y justificación
@@ -961,10 +961,10 @@ A security audit identifies that EC2 instances in an application VPC could be le
 
 ### Opciones de respuesta
 
-- A. Deploy AWS Network Firewall with TLS inspection enabled. Use a stateful rule group that intercepts all HTTPS calls to dynamodb.us-east-1.amazonaws.com and inspects HTTP request headers to verify that the requesting principal matches an authorized IAM role ARN before allowing packets through to the service endpoint.
-- B. In each VPC, create a gateway VPC endpoint for Amazon DynamoDB. Attach an endpoint policy to each gateway endpoint that restricts access to the corporate DynamoDB table ARNs. On the DynamoDB tables, attach resource-based policies with a condition requiring aws:PrincipalOrgID matching the organization ID.
-- C. Create interface VPC endpoints for Amazon DynamoDB in private subnets across multiple AZs. On each interface endpoint, attach an endpoint policy that denies access to any DynamoDB resource not owned by the organization's AWS account ID, and update security groups to restrict inbound traffic to application subnets.
-- D. In each member account, create IAM permission boundaries attached to all developer roles that deny all dynamodb actions unless the request contains the condition aws:SourceVpc matching one of the approved corporate VPC IDs, and deploy AWS Config rules to monitor compliance across all accounts.
+- A. Deploy custom DNS forwarders on EC2 instances running dnsmasq across Availability Zones. Point the VPC DHCP option set to these EC2 proxies and maintain regex domain blocklists in local configuration files.
+- B. Configure Amazon Route 53 Resolver DNS Firewall, create a rule group utilizing AWS Managed Domain Lists (MalwareDomains and BotnetCommandandControlDomains) with the BLOCK action, and associate it with the VPC.
+- C. Configure an AWS WAF Web ACL with rate-based and domain inspection rules and associate the Web ACL directly with the Amazon Route 53 Private Hosted Zone serving the application VPC.
+- D. Modify all Security Groups attached to application EC2 instances inside the VPC to explicitly deny outbound UDP and TCP network traffic on port 53 toward any internal or external destination.
 
 
 > [!question]- Ver respuesta y justificación
@@ -993,10 +993,10 @@ An enterprise operates 100 AWS accounts in AWS Organizations. Corporate governan
 
 ### Opciones de respuesta
 
-- A. Create a separate Amazon S3 bucket for each of the 50 accounts in the Central Analytics account. Configure S3 Cross-Region Replication (CRR) from each member account's local bucket to its dedicated bucket in the central account. Use S3 bucket policies with AWS KMS customer managed keys to manage access permissions.
-- B. Register the central Amazon S3 data lake location in AWS Lake Formation in the Central Analytics account. Use Lake Formation permissions to grant fine-grained, column-level access to specific IAM roles in the Data Science and Business Intelligence accounts using AWS RAM for cross-account sharing and Lake Formation tags (LF-tags) for governance.
-- C. Deploy an Amazon Redshift cluster in the Central Analytics account. Use Amazon Redshift data sharing to share datashares with Redshift clusters in the Data Science and Business Intelligence accounts, configuring consumer cluster permissions and row-level security policies directly within Redshift.
-- D. Store all data in an Amazon S3 bucket in the Central Analytics account. Create hundreds of IAM roles with complex inline policies that define column-level projections using Amazon Athena saved queries, and require users in the consumer accounts to assume these roles using AWS STS AssumeRole tokens.
+- A. Write a custom Python script using the Boto3 SDK that iterates through all 100 member accounts and creates the 35 rules individually using the PutConfigRule API, scheduled daily via AWS Lambda.
+- B. Create a Service Control Policy (SCP) containing 35 explicit deny statements enforcing resource compliance parameters, and attach the SCP directly to the organization root in AWS Organizations.
+- C. Deploy AWS CloudTrail organization trails across all 100 accounts and configure 35 Amazon CloudWatch metric filters with alarms that trigger email notifications via Amazon SNS on non-compliant API calls.
+- D. Author an AWS Config Conformance Pack containing the 35 managed rules and remediation actions in a YAML template, and deploy it as an Organization Conformance Pack from the management or delegated admin account.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1028,10 +1028,10 @@ A manufacturing enterprise plans to migrate 400 on-premises physical and virtual
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon DocumentDB cluster with Multi-AZ enabled. Export the on-premises MongoDB databases using mongodump, upload the dump files to an Amazon S3 bucket, and restore the databases to the Amazon DocumentDB cluster using mongorestore during a scheduled weekend maintenance window.
-- B. Deploy an Amazon DocumentDB (with MongoDB compatibility) cluster. Use AWS Database Migration Service (AWS DMS) with full load and ongoing change data capture (CDC) using a MongoDB source endpoint and an Amazon DocumentDB target endpoint. After verifying data synchronization, switch application connection strings to DocumentDB.
-- C. Deploy MongoDB Enterprise Advanced on a fleet of Amazon EC2 instances in an Auto Scaling group across multiple Availability Zones. Configure MongoDB replica sets with the on-premises cluster as the primary, and initiate failover to promote the AWS EC2 replica to primary during the maintenance window.
-- D. Deploy an Amazon DynamoDB table in on-demand capacity mode. Use the AWS Schema Conversion Tool (AWS SCT) to convert the MongoDB collections and BSON documents into DynamoDB tables, and run an AWS Glue ETL job to migrate historical data and keep the target tables synchronized.
+- A. Deploy the AWS Application Discovery Agent on all 400 servers to collect performance data and network histories, and use AWS Migration Hub Network Diagram and Grouping tools to map dependencies into waves.
+- B. Deploy the AWS Application Migration Service (AWS MGN) replication agent on all 400 on-premises servers and immediately initiate continuous block-level data replication to staging volumes in AWS.
+- C. Deploy the AWS Migration Evaluator collector appliance on-premises to gather server inventory, estimate monthly AWS cloud operating costs, and generate executive Total Cost of Ownership business cases.
+- D. Export VMware vCenter inventory reports into Excel spreadsheets and manually cross-reference server IP addresses and port bindings using netstat command outputs collected from each host.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1060,10 +1060,10 @@ A banking company wants to migrate an on-premises 15 TB Microsoft SQL Server dat
 
 ### Opciones de respuesta
 
-- A. Create a VPC peering connection between the VPCs in both Regions. Use Route 53 latency alias records that point to the ALBs. In the event of an outage in the primary Region, update the Route 53 DNS records to direct 100% of the traffic to the secondary Region's Application Load Balancer.
-- B. Create a VPC peering connection between the VPCs in both Regions. Use a Route 53 weighted routing policy that points to the ALBs. Configure health checks on both records so that Route 53 automatically shifts traffic away from the primary Region if its ALB becomes unhealthy.
-- C. Create a VPC peering connection between the VPCs in both Regions. Configure the ALBs to distribute the traffic across both Regions using cross-zone load balancing. In the target group settings, register the private IP addresses of the EC2 instances in the secondary Region as targets.
-- D. Create an AWS Transit Gateway in each Region and peer the Transit Gateways. In the secondary Region, create an internal ALB and register the cloned EC2 instances. In the primary Region, add the private IP addresses of the internal ALB as targets in the existing public ALB's target group.
+- A. Take a full SQL Server native backup (.bak), upload it to Amazon S3, restore it into an Amazon RDS for SQL Server instance, and then export and convert the database tables using pg_dump.
+- B. Use AWS Application Migration Service (AWS MGN) to lift-and-shift the underlying Windows Server and SQL Server virtual machine to Amazon EC2, and change the database engine type in the EC2 console.
+- C. Use AWS SCT to convert the SQL Server schema, triggers, and stored procedures to PostgreSQL and apply them to Aurora. Then run AWS DMS with full load and CDC, and switch the application endpoint during the 15-minute cutover.
+- D. Export all SQL Server tables to flat CSV files, upload the compressed files to an Amazon S3 bucket, and use the aws_s3 PostgreSQL extension to bulk import the historical data directly into Amazon Aurora.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1092,10 +1092,10 @@ An enterprise needs to migrate 500 TB of file shares hosted on an on-premises Ne
 
 ### Opciones de respuesta
 
-- A. Use the VM Import/Export service to export on-premises VMware virtual machine disk images (VMDK) to Amazon S3. Configure an automated PowerShell script to convert the S3 objects into Amazon EC2 AMIs and launch instances into the target VPC during a weekend cutover window.
-- B. Deploy an AWS Storage Gateway Volume Gateway appliance in the on-premises VMware environment. Create gateway-cached volumes mapped to the on-premises VMs. Take point-in-time EBS snapshots of the storage volumes in AWS and create Amazon EC2 instances from the snapshots.
-- C. Use AWS Application Migration Service (AWS MGN). Install the AWS Replication Agent on all 150 on-premises Windows and Linux servers. Configure continuous block-level data replication over Direct Connect. Launch test instances in an isolated subnet for non-disruptive validation, and execute final cutover.
-- D. Deploy AWS DataSync agents in the on-premises data center. Configure DataSync tasks to replicate root and data volumes from on-premises servers to Amazon Elastic File System (Amazon EFS) file systems. Launch generic EC2 instances in AWS and mount the EFS file systems during instance boot.
+- A. Deploy an AWS DataSync agent VM on-premises and configure a DataSync task from the SMB share to Amazon FSx for Windows File Server, preserving permissions, ownership, and timestamps with bandwidth throttling enabled.
+- B. Order five AWS Snowball Edge Storage Optimized devices, copy the 500 TB of file shares onto the Snowball devices locally using standard rsync scripts, and ship the devices to AWS for import.
+- C. Mount the on-premises NetApp SMB share onto a high-network Amazon EC2 Windows instance in AWS over Direct Connect, and execute scheduled Robocopy PowerShell scripts to copy files continuously.
+- D. Set up an AWS Storage Gateway File Gateway appliance on-premises, repoint corporate applications to the gateway to replicate files to Amazon S3, and then copy the data from S3 to Amazon FSx.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1124,10 +1124,10 @@ A company runs a monolithic .NET Framework application on Windows Server 2012 R2
 
 ### Opciones de respuesta
 
-- A. Deploy AWS DataSync agents on on-premises virtual machines to synchronize file data continuously over the public Internet to an Amazon S3 bucket. After the initial synchronization phase completes, configure an S3 Lifecycle transition rule to migrate the objects to an Amazon FSx for Windows File Server file system within 24 hours while keeping local shares active.
-- B. Order multiple AWS Snowball Edge Storage Optimized devices. Copy the 120 TB of data to the Snowball devices on-premises, ship them back to AWS, and import the data into an Amazon S3 bucket. Deploy an Amazon FSx for Windows File Server Multi-AZ file system. Deploy an AWS DataSync agent on an EC2 instance in the VPC to transfer the incremental changes from on-premises to FSx over the Direct Connect connection, preserving NTFS ACLs.
-- C. Order an AWS Snowmobile to transfer the 120 TB of data over a dedicated physical fiber optic connection direct to the AWS data center. Once the data arrives at the AWS facility, import the file shares directly into an Amazon FSx for Lustre file system configured with cross-region replication to an Amazon FSx for Windows File Server deployment in the target production VPC.
-- D. Deploy an AWS Storage Gateway File Gateway virtual appliance on the VMware cluster on-premises. Configure an SMB file share on the gateway pointing to an Amazon S3 bucket. Mount the SMB share on-premises, copy the entire 120 TB data set over the 100 Mbps Direct Connect connection, and mount the S3 bucket directly on newly launched Amazon EC2 Windows Server instances.
+- A. Use AWS Application Migration Service (AWS MGN) to replicate the Windows Server 2012 R2 virtual machines to Amazon EC2 instances running Windows Server 2022 inside an Auto Scaling group.
+- B. Use AWS App2Container (A2C) to containerize the legacy .NET Framework application as a Windows container image and deploy it onto Amazon EC2 Windows nodes managed by an Auto Scaling group.
+- C. Package the existing .NET Framework application binaries and lift-and-shift the workloads directly to AWS Elastic Beanstalk utilizing the managed Windows Server IIS platform configuration.
+- D. Use AWS Microservice Extractor for .NET and AWS Toolkit to port the code to .NET Core on Linux, package it as a Docker container in Amazon ECR, and deploy it on Amazon ECS with AWS Fargate.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1156,10 +1156,10 @@ A media archive facility must migrate 2 PB of historical video recordings from a
 
 ### Opciones de respuesta
 
-- A. Perform an all-at-once migration by freezing on-premises changes for a 48-hour weekend window. Export all data using Oracle Data Pump utilities, upload the dump files to Amazon S3 via AWS Snowball devices, import the schemas and data into Aurora PostgreSQL using pg_restore, and redirect all 20 microservice database connection endpoints simultaneously during Sunday night.
-- B. Use the AWS Schema Conversion Tool (AWS SCT) to convert the Oracle database schema to PostgreSQL. Deploy AWS Database Migration Service (AWS DMS) with full load and continuous change data capture (CDC) to keep Aurora synchronized with Oracle. Apply the Strangler Fig pattern by deploying an API Gateway or Application Load Balancer in front of the services, refactoring one microservice at a time to query Aurora, and retiring the Oracle database after the final service is migrated.
-- C. Deploy Amazon RDS for Oracle in AWS using a Multi-AZ DB instance deployment. Set up an Oracle Active Data Guard standby replica in AWS connected over the dedicated Direct Connect connection. Promote the standby database to primary, and then configure recurring scheduled AWS Glue ETL jobs to convert tables into Aurora PostgreSQL on a weekly batch schedule.
-- D. Deploy an Amazon DocumentDB cluster and convert the relational schema into JSON BSON document collections using AWS SCT. Use AWS DataSync to continuously synchronize database tables from Oracle to DocumentDB across the network. Rewrite all 20 microservices to use the MongoDB API, and execute a blue/green DNS cutover using Amazon Route 53 weighted records.
+- A. Order multiple AWS Snowball Edge Storage Optimized devices, copy the 2 PB of video files locally using the S3 adapter, and ship the devices to AWS for direct import into Amazon S3 Glacier Deep Archive.
+- B. Compress the historical video recordings locally and upload them over the existing 1 Gbps corporate Internet connection directly into an Amazon S3 bucket using parallel AWS DataSync transfer tasks.
+- C. Order an AWS Snowcone portable edge device, copy subsets of the 2 PB video archive onto the device, and transfer the files continuously in rotating batches over the 4-week migration window.
+- D. Provision a dedicated 100 Gbps AWS Direct Connect circuit to the nearest AWS location and stream the 2 PB of archival video files over SFTP using AWS Transfer Family.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1188,10 +1188,10 @@ A corporate enterprise plans to migrate 300 on-premises virtual machines running
 
 ### Opciones de respuesta
 
-- A. Deploy an Auto Scaling group of Amazon EC2 instances running Windows Server in private subnets across multiple Availability Zones. In the EC2 user data script, configure PowerShell DSC to download the .NET application package from Amazon S3, install IIS features, and register the instance with an Application Load Balancer target group.
-- B. Containerize the .NET Framework application into Windows Server container images. Deploy the application on Amazon ECS using the AWS Fargate launch type with Windows containers, placed behind an Application Load Balancer. Configure ECS Service Auto Scaling based on target tracking metrics to scale tasks automatically without managing underlying EC2 hosts.
-- C. Deploy an Amazon EKS cluster with self-managed Windows Server worker nodes running across three Availability Zones. Use Helm charts to deploy the application pods, configure persistent volumes backed by Amazon EBS, and configure the Kubernetes Cluster Autoscaler to launch new EC2 Windows instances when pod scheduling capacity is exhausted.
-- D. Rewrite the .NET Framework application into .NET Core and deploy it on AWS Elastic Beanstalk using the Linux multi-container Docker platform. Configure rolling deployments with an additional batch to ensure zero downtime during application upgrades, and use an Amazon RDS for SQL Server database backend for persistence.
+- A. AWS Server Migration Service (SMS), scheduling incremental snapshot replications of VMware virtual machines to convert them into Amazon Machine Images.
+- B. AWS Application Migration Service (AWS MGN), installing the replication agent for continuous block-level synchronization and non-disruptive cutover testing.
+- C. AWS DataSync, deploying on-premises agents to synchronize operating system root volumes and application binaries over the network to Amazon EC2.
+- D. AWS Backup with gateway appliances, taking scheduled daily VMware virtual machine snapshots and restoring them into EC2 instances during cutover.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1220,10 +1220,10 @@ An enterprise CIO wants to understand the total cost of ownership (TCO) and busi
 
 ### Opciones de respuesta
 
-- A. Migrate the application to Amazon Elastic Container Service (Amazon ECS) on AWS Fargate. Deploy an Amazon ElastiCache for Valkey/Redis cluster in a private subnet. Update the application to store and retrieve user session state in ElastiCache using standard Redis session providers. Configure the ECS service with Service Auto Scaling behind an ALB.
-- B. Deploy the application across multiple Amazon EC2 instances in an Auto Scaling group. Enable sticky sessions (session affinity) on the Application Load Balancer using application-based cookies with a 1-day duration, and configure cross-zone load balancing to ensure sessions remain pinned to specific instances.
-- C. Attach an Amazon Elastic Block Store (Amazon EBS) Multi-Attach volume to all EC2 instances in the Auto Scaling group. Configure the Tomcat web server to write session state files directly to the shared EBS block device using a clustered file system like GFS2.
-- D. Configure the Java application to write session state to local instance store NVMe SSDs. Set up a cron job that runs every 60 seconds on each EC2 instance to synchronize the local session files to an Amazon S3 bucket using the AWS CLI s3 sync command.
+- A. AWS Migration Evaluator, collecting on-premises server utilization telemetry to build a data-driven Total Cost of Ownership (TCO) and cloud business case.
+- B. AWS Application Discovery Service, deploying agents to map network socket dependencies and group applications into sequential migration execution waves.
+- C. AWS Pricing Calculator, manually entering estimated EC2 instance types, EBS storage volumes, and data transfer rates into a web-based cost spreadsheet.
+- D. AWS Cost Explorer, analyzing historical AWS billing data, Savings Plans coverage, and monthly usage trends across linked member accounts.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1252,10 +1252,10 @@ An enterprise operates a mission-critical 8 TB Oracle Enterprise Edition databas
 
 ### Opciones de respuesta
 
-- A. Create an Amazon EventBridge scheduled rule that invokes an AWS Lambda function every 15 minutes to run an AWS DMS resume-task API call, evaluating the replication lag metric in CloudWatch, logging detailed execution traces to Amazon S3, and triggering an Amazon SNS notification to database engineers if replication latency exceeds 60 seconds.
-- B. Use the AWS Schema Conversion Tool (AWS SCT) to convert the Oracle database schema and code objects to Amazon Aurora PostgreSQL. Deploy an AWS DMS replication instance with Multi-AZ enabled. Configure a full load plus CDC task. Create primary keys on the target tables, add validation, and configure target database indexes after the full load completes to ensure high replication throughput.
-- C. Deploy Oracle GoldenGate on high-memory Amazon EC2 instances in a private subnet to replicate data from the on-premises Oracle database to Aurora PostgreSQL. Configure an Amazon Kinesis Data Stream between GoldenGate and Aurora to buffer transaction change events during network interruptions over Direct Connect.
-- D. Perform an offline initial data migration using AWS Snowball Edge devices with AWS DMS pre-installed and configured. Ship the physical devices to AWS, import data into Aurora, and use AWS DataSync over the public internet to stream real-time database write-ahead log (WAL) changes directly to the Aurora PostgreSQL cluster.
+- A. Export the entire 8 TB Oracle database using Oracle Data Pump (expdp) into dump files, upload the files to Amazon S3, and import them into Amazon RDS for Oracle using impdp.
+- B. Create a cold physical backup of the 8 TB Oracle database onto archival magnetic tapes, ship the tapes securely to an AWS facility, and restore the database into Amazon RDS.
+- C. Use Oracle Data Guard to configure Amazon RDS for Oracle as a physical standby replica over AWS Direct Connect, keep it synchronized, and perform a switchover during the 10-minute cutover.
+- D. Use AWS Database Migration Service (AWS DMS) configured with a full-load-only migration task over AWS Direct Connect without enabling ongoing Change Data Capture (CDC).
 
 
 > [!question]- Ver respuesta y justificación
@@ -1284,10 +1284,10 @@ A corporate environment has multiple legacy Windows applications running on Amaz
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon CloudFront distribution with an origin group containing the on-premises data center origin as primary and the AWS Application Load Balancer as secondary. Configure CloudFront to fail over to AWS if the on-premises origin returns HTTP 500/502/503/504 status codes.
-- B. In Amazon Route 53, create a weighted routing policy with two record sets: one pointing to the on-premises data center public IP address and one pointing to the AWS ALB. Assign an initial weight of 100 to on-premises and 0 to AWS. Gradually increase the AWS weight (e.g., to 10, then 50, then 100) while monitoring application health metrics in CloudWatch.
-- C. Deploy AWS Global Accelerator with two endpoint groups: one pointing to the on-premises firewall external IP address and one pointing to the AWS Application Load Balancer. Use traffic dial settings to shift 100% of incoming TCP traffic to the AWS endpoint group during a single maintenance window.
-- D. In Amazon Route 53, configure a geolocation routing policy that directs all North American users to the on-premises environment and all European users to the AWS environment. Once verified, delete the on-premises DNS record and create a simple routing record pointing to the AWS ALB.
+- A. Deploy an Amazon Elastic File System (EFS) file system configured with Max I/O performance mode and mount it via NFS across all Windows EC2 instances.
+- B. Configure an Amazon S3 bucket mounted directly onto the Windows EC2 instances using an AWS Storage Gateway File Gateway appliance with an SMB share.
+- C. Deploy Amazon FSx for Windows File Server in a Multi-AZ configuration joined to the corporate AWS Managed Microsoft AD domain for native SMB and NTFS ACL support.
+- D. Provision an Amazon EBS General Purpose SSD (gp3) volume configured with EBS Multi-Attach enabled and attach it simultaneously across all Windows EC2 instances.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1316,10 +1316,10 @@ An insurance enterprise runs core transaction workloads on an on-premises IBM z/
 
 ### Opciones de respuesta
 
-- A. Deploy an Amazon FSx for Windows File Server file system across two Availability Zones. Configure an AWS Storage Gateway File Gateway in the VMware cluster, map local Windows clients to the gateway SMB share, and allow background synchronization to push the 50 TB of data to FSx over the 1 Gbps Direct Connect connection, maintaining continuous caching.
-- B. Deploy an Amazon FSx for Windows File Server Multi-AZ file system integrated with the corporate Active Directory. Deploy an AWS DataSync agent in the on-premises environment. Create a DataSync task to transfer data from the on-premises SMB share to FSx, configuring the task to copy file data, metadata, and NTFS ACLs. Run the task to perform the initial transfer, and run it again during the cutover window for final sync.
-- C. Deploy an Amazon Elastic File System (Amazon EFS) file system configured with Provisioned Throughput mode. Use the multi-threaded robocopy utility on on-premises Windows servers to copy files directly to the EFS mount target over Direct Connect, attempting to preserve file timestamps, attributes, and NTFS discretionary access control lists.
-- D. Order an AWS Snowball Edge Storage Optimized device with 80 TB capacity. Copy the 50 TB of data from the on-premises share to the Snowball device using the S3 adapter. Ship the device to AWS to load data into Amazon S3. In AWS, deploy an EC2 instance that runs a PowerShell script to copy objects from S3 to Amazon FSx.
+- A. AWS Application Migration Service (AWS MGN) to perform continuous block-level lift-and-shift replication of the IBM z/OS mainframe operating system onto Amazon EC2 instances.
+- B. AWS Mainframe Modernization with the Automated Refactor pattern (AWS Blu Age) to transform legacy COBOL programs and DB2 databases into modern Java microservices.
+- C. AWS Serverless Application Model (AWS SAM) to automatically transpile mainframe JCL batch scripts and COBOL copybooks into AWS Lambda functions and API Gateway.
+- D. AWS Snowmobile to physically transport the mainframe storage volumes to AWS and execute legacy z/OS binary workloads inside standard Docker containers on Amazon ECS.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1351,10 +1351,10 @@ An enterprise operates a shared Tools AWS account and separate Production accoun
 
 ### Opciones de respuesta
 
-- A. Use AWS CodeDeploy with a Canary10Percent10Minutes deployment configuration on Amazon ECS. Configure CloudWatch alarms for 5xx errors and latency on the ALB target group. If an alarm triggers during the 10-minute canary evaluation window, CodeDeploy automatically rolls back traffic to the original task set immediately.
-- B. Use AWS CodePipeline with an AWS CloudFormation action that initiates a rolling update on the ECS service. Enable the deployment circuit breaker with automatic rollback enabled. Configure minimumHealthyPercent to 100% and maximumPercent to 200% to evaluate health over an hour.
-- C. Deploy a secondary ECS service behind a separate Application Load Balancer. In Amazon Route 53, configure a weighted routing policy that sends 10% of traffic to the secondary ALB and 90% to the primary ALB. Create an AWS Lambda function that monitors CloudWatch and deletes the secondary service on failure.
-- D. Use AWS CodeDeploy with an AllAtOnce deployment configuration for Amazon ECS. Configure an ALB test listener on port 8080. Require quality assurance engineers to manually test the new version on port 8080 within 15 minutes, after which CodeDeploy shifts 100% of production traffic to the new task set.
+- A. In the Tools account, encrypt the S3 artifact bucket using the default aws/s3 AWS managed key. In each Production account, attach an IAM policy to the ECS task execution role granting s3:GetObject access to the Tools bucket.
+- B. In the Tools account, encrypt the S3 artifact bucket with a KMS CMK granting cross-account access to Production deployment roles. Create cross-account roles in Production trusting CodePipeline, and configure cross-account/cross-Region stages.
+- C. Configure the S3 artifact bucket policy in the Tools account with public read access restricted by an aws:SourceIp condition matching AWS regional CIDR ranges, and configure CodePipeline to fetch artifacts over HTTPS URLs.
+- D. Deploy separate AWS CodePipeline instances inside each Production account and establish an inter-region VPC peering connection back to the Tools account so CodeBuild can pull source code directly from CodeCommit.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1383,10 +1383,10 @@ A financial company builds and deploys microservices packaged as Docker containe
 
 ### Opciones de respuesta
 
-- A. In the management account, create a central CloudFormation template in an S3 bucket. Write a Python script using the AWS SDK (boto3) that iterates through all member accounts and Regions using assumed admin roles and executes create-stack calls. Run the script via Jenkins on a weekly cron schedule.
-- B. In the management account, deploy an AWS CloudFormation StackSet with service-managed permissions targeted to the organization root or specific OUs. Enable automatic deployment to ensure new accounts automatically receive stack instances, and configure failure tolerance and max concurrent accounts to deploy across multiple Regions simultaneously.
-- C. Configure AWS Control Tower Account Factory to provision accounts. In each member account, manually configure AWS Systems Manager State Manager associations to download and execute the baseline CloudFormation template from a central S3 bucket on a daily recurring schedule.
-- D. In AWS Service Catalog, create a portfolio containing the baseline CloudFormation product. Share the portfolio with all 100 accounts using AWS RAM. Create a Lambda function in each account triggered on the CreateAccount event that invokes the Service Catalog provision-product API.
+- A. In the application Dockerfile, add a curl command to download an open-source CVE vulnerability list during docker build and evaluate installed packages, failing the build if a non-zero exit code is returned.
+- B. Configure an Amazon EC2 cron job that runs weekly to pull all container images from Amazon ECR, scan them locally using a custom Python script, and email vulnerability summaries to the DevSecOps team.
+- C. Deploy a third-party host antivirus agent on every Amazon EKS worker node to monitor container filesystems and inspect running container layers for known vulnerabilities after pods are scheduled in production.
+- D. Enable Amazon ECR enhanced scanning with Amazon Inspector. In CodePipeline, add a CodeBuild step after pushing the image that polls DescribeImageScanFindings and fails the pipeline if findings exceed the severity threshold.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1415,10 +1415,10 @@ An organization operating across 60 AWS accounts requires hardened 'Golden AMIs'
 
 ### Opciones de respuesta
 
-- A. In the AWS CodePipeline build stage, configure AWS CodeBuild to pull the image and run an open-source container scanning script. If vulnerabilities are found, configure CodeBuild to write an error to the build logs and send an email notification to the security team using Amazon SES.
-- B. Enable Amazon Inspector enhanced scanning on the Amazon Elastic Container Registry (Amazon ECR) repository. In AWS CodePipeline, add a test action after the image push stage that invokes an AWS Lambda function to query Inspector scan findings via the DescribeImageScanFindings API, failing the pipeline if any critical severity CVEs are present.
-- C. Deploy Amazon GuardDuty with EKS Protection enabled. Configure an Amazon EventBridge rule that detects GuardDuty container runtime findings and triggers an AWS Systems Manager Automation document that revokes IAM deployment role credentials and rolls back the ECS task definition.
-- D. Configure an SCP on the workload OU that denies ecs:CreateService and ecs:UpdateService if the container image tag is latest. Require developers to sign container images using AWS Signer, and configure Amazon EKS admission controllers to block unsigned container images.
+- A. Use EC2 Image Builder with build and test components, and configure distribution settings targeting all 60 account IDs and Regions on a monthly schedule, using EventBridge to notify teams of new AMIs.
+- B. Maintain a custom HashiCorp Packer template on a central EC2 instance to build hardened AMIs, and execute a Python script that iterates through all 60 accounts calling ModifyImageAttribute to share each AMI.
+- C. Use AWS Systems Manager State Manager to continuously execute OS patching commands on all running production EC2 instances across 60 accounts and take automated EBS snapshots every Sunday night.
+- D. Create an AWS CloudFormation template deployed via StackSets that launches a temporary EC2 instance in each of the 60 accounts, runs user data patching scripts, and invokes Lambda to create local AMIs.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1447,10 +1447,10 @@ An enterprise runs an e-commerce catalog application on EC2 instances in an Auto
 
 ### Opciones de respuesta
 
-- A. In each member account, create Amazon CloudWatch alarms on the StatusCheckFailed metric for each EC2 instance and ALB target group. Configure the alarms to publish to a regional Amazon SNS topic, and subscribe the operations team distribution email to the SNS topic, establishing cross-account IAM role trust relationships for centralized alarm viewing.
-- B. Configure an Amazon EventBridge rule in every member account that captures AWS Health events (source: aws.health). Configure the rule to forward events to a centralized EventBridge event bus in the central Monitoring account. In the Monitoring account, create a rule on the central bus that routes events to an Amazon SNS topic and triggers an AWS Lambda function for automated incident triage.
-- C. Deploy an Amazon CloudWatch agent on all EC2 instances across all accounts that scrapes the AWS Health API endpoint every 60 seconds and publishes health metrics to a custom CloudWatch namespace. Create a centralized CloudWatch dashboard in the management account, configuring metric alarms on service availability.
-- D. In the management account, use AWS Trusted Advisor to monitor service limits and operational health across all accounts. Create an automated AWS Systems Manager Automation document that runs daily, queries Trusted Advisor checks for all member accounts, and exports the findings to an Amazon S3 bucket for analysis in Athena.
+- A. Configure the Auto Scaling group health check type to EC2 only so the hypervisor monitors hardware state, and instruct developers to connect manually via SSH to capture memory dumps when alerts fire.
+- B. Deploy a local cron script inside every EC2 instance that probes the application HTTP port every minute and immediately executes shutdown -h now on the operating system if the local port stops responding.
+- C. Configure the Auto Scaling group to use ELB health checks, and use EventBridge to capture Terminate Lifecycle Hook events and trigger SSM Automation Run Command to upload heap dumps to S3 before termination.
+- D. Increase the health check grace period on the Auto Scaling group to 3,600 seconds and suspend the Terminate and HealthCheck scaling processes so unhealthy instances remain running for manual inspection.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1479,10 +1479,10 @@ A financial startup deploys payment processing microservices using AWS Lambda an
 
 ### Opciones de respuesta
 
-- A. Deploy AWS CloudFormation StackSets with self-managed permissions to create AWS Config rules in each account. Configure each rule to trigger an inline AWS Lambda function that parses the resource configuration, determines whether it complies with corporate tagging standards, and sends a notification email to the resource creator.
-- B. In the delegated administrator account for AWS Config, deploy an organization-wide conformance pack that includes managed rules such as required-tags and encrypted-volumes. Configure automatic remediation using AWS Systems Manager Automation runbooks (e.g., AWS-ApplyTags, AWS-EnableEBSVolumeEncryption) triggered upon non-compliance.
-- C. Create a Service Control Policy (SCP) attached to the organization root that specifies a Deny effect on all resource creation actions (such as ec2:RunInstances, s3:CreateBucket) if the request does not include an explicit resource tag and server-side encryption parameter header.
-- D. Deploy Amazon GuardDuty across all accounts and Regions. Configure custom GuardDuty threat detection criteria based on resource tags and unencrypted storage volumes. Configure GuardDuty finding export to an Amazon S3 bucket in a central security account for quarterly compliance review.
+- A. Define two separate Lambda functions (V1 and V2) inside the SAM template and place them behind an Application Load Balancer with weighted target groups updated manually via a custom Python script.
+- B. In the SAM template, set DeploymentPreference to Linear10PercentEvery1Minute or Canary10Percent10Minutes and reference CloudWatch Alarms under the Alarms property to trigger automated rollback via AWS CodeDeploy.
+- C. In the Amazon API Gateway console, manually deploy a separate stage named Beta and ask the support team to validate test transactions against the Beta URL for 10 minutes before updating Production.
+- D. Deploy a second independent Amazon API Gateway endpoint for the new version and configure an Amazon Route 53 weighted routing policy to gradually split client DNS traffic between the two domains.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1511,10 +1511,10 @@ An enterprise development team uses AWS CloudFormation to provision cloud infras
 
 ### Opciones de respuesta
 
-- A. In each account, configure Amazon CloudWatch Logs subscription filters on the respective log groups to stream events directly to an Amazon Kinesis Data Firehose delivery stream in the Security account. Configure Kinesis Data Firehose to deliver the log streams into a centralized Amazon S3 bucket, and enforce S3 Object Lock in compliance mode.
-- B. In each member account, configure an AWS Lambda function triggered by Amazon EventBridge rules to export log streams to local S3 buckets daily. Configure S3 Cross-Region Replication (CRR) from all local buckets to a central bucket in the Security account, and encrypt the destination bucket with an SSE-S3 key.
-- C. Deploy Amazon OpenSearch Service in the Security account. Install Fluent Bit agents on all EC2 instances across all 50 accounts, configuring the agents to stream logs directly over public internet endpoints into the OpenSearch cluster with index lifecycle management policies.
-- D. Use AWS CloudTrail Insights in each member account to detect log anomaly events. Export the Insights events to an Amazon SQS queue in each account, and deploy a centralized fleet of EC2 worker instances in the Security account that polls all 50 SQS queues and archives the raw events to Amazon S3 Glacier.
+- A. AWS Systems Manager State Manager, applying compliance policies to running EC2 instances after CloudFormation stack creation finishes.
+- B. Amazon Inspector, scanning live EC2 instances, container images, and Lambda functions for software CVEs and unintended network exposure.
+- C. AWS Trusted Advisor, evaluating existing deployed account resources against best practices for cost, performance, and security checks.
+- D. AWS CloudFormation Guard (cfn-guard), validating CloudFormation templates locally and in CI/CD pipelines against policy-as-code rules pre-deployment.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1543,10 +1543,10 @@ A multi-region application deployed in us-east-1 and us-west-2 requires access t
 
 ### Opciones de respuesta
 
-- A. In AWS CodePipeline, use AWS CodeDeploy with a Canary10Percent5Minutes deployment preference for the serverless application. Configure an Amazon CloudWatch alarm on the Lambda function's Errors and Duration metrics. If the alarm triggers during the canary phase, CodeDeploy automatically rolls back the alias to the previous function version.
-- B. In AWS CodePipeline, configure an AWS CloudFormation deployment action with change sets. Deploy the new Lambda function version and immediately point the production API Gateway stage to the new version. If manual smoke tests fail, initiate a rollback by deploying a previous CloudFormation template.
-- C. Configure the AWS SAM template with AutoPublishAlias set to live and DeploymentPreference set to AllAtOnce. Configure Amazon CloudWatch synthetics canaries to send test traffic to the Lambda function. If the canary detects errors within 15 minutes, trigger an AWS Lambda function to update the alias manually.
-- D. In Amazon API Gateway, configure weighted canary settings on the production stage to send 10% of traffic to the new stage deployment. Configure an Amazon EventBridge rule that checks CloudWatch error metrics every 5 minutes and invokes an API Gateway update-stage API call to promote or roll back traffic.
+- A. Store the secret in AWS Secrets Manager in us-east-1 with cross-Region replication to us-west-2 and automatic Lambda rotation enabled, allowing applications in both Regions to read from their local endpoint.
+- B. Store the database credentials in an Amazon DynamoDB Global Table with client-side encryption, and configure an EventBridge cron rule to trigger an EC2 instance that updates the database password.
+- C. Store the database credentials in AWS Systems Manager Parameter Store in us-east-1, and deploy a scheduled AWS Lambda function to copy updated parameter values across to Parameter Store in us-west-2.
+- D. Save the database credentials inside a JSON configuration file stored in an encrypted Amazon S3 bucket in us-east-1 and replicate the file to us-west-2 using S3 Cross-Region Replication (CRR).
 
 
 > [!question]- Ver respuesta y justificación
@@ -1575,10 +1575,10 @@ An e-commerce company wants to release a new checkout workflow to a small percen
 
 ### Opciones de respuesta
 
-- A. In AWS CloudFormation, enable stack drift detection across all stacks. Configure a scheduled Amazon EventBridge rule that invokes the detect-stack-drift API on all production stacks every hour. If drift is detected, configure an AWS Lambda function to automatically delete and recreate the drifted resources to enforce consistency.
-- B. Deploy AWS Config rules (cloudformation-stack-drift-detection-check) to continuously monitor stack drift. Attach a Service Control Policy (SCP) to the workload OUs that denies CloudFormation, EC2, and RDS modification actions to all IAM principals except the specific IAM role used by the CI/CD pipeline, preventing manual console and CLI changes.
-- C. Attach a CloudFormation stack policy to each production stack that specifies an explicit Deny effect on all resource updates. When the CI/CD pipeline runs, configure the pipeline to delete the stack policy before deploying changes and recreate the stack policy after the deployment succeeds to protect resources.
-- D. In each production account, remove all IAM policies from developer and administrator roles. Require all engineers to submit AWS Support tickets to request manual configuration changes on production infrastructure, and review CloudTrail logs weekly to verify adherence and audit manual adjustments.
+- A. Store feature flag configuration settings inside an Amazon RDS table and configure all application web servers to poll the database every second for dynamic rollout percentage updates.
+- B. Create a new application build with hardcoded conditional percentage logic for each rollout stage and deploy each increment through AWS CodeDeploy using an all-at-once deployment strategy.
+- C. Use AWS AppConfig to manage feature flags with a gradual deployment strategy and a CloudWatch alarm rollback monitor, retrieving updates dynamically via the AppConfig Agent or SDK.
+- D. Store feature flag settings in AWS Systems Manager Parameter Store and run a custom polling daemon on each EC2 instance that restarts the web server process whenever a parameter version changes.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1607,10 +1607,10 @@ A security incident response team discovers that long-term IAM user access keys 
 
 ### Opciones de respuesta
 
-- A. In AWS Systems Manager Patch Manager, configure a patch baseline with an auto-approval rule set to approve patches 7 days after release. Use Quick Setup to configure a patch policy deployed across all accounts in the organization, defining separate maintenance windows for dev, test, and prod, and generating centralized compliance reports.
-- B. Use Amazon Inspector to scan all EC2 instances across all accounts for operating system vulnerabilities. Configure Amazon Inspector to automatically apply security patches to all non-compliant instances during the next reboot using an automated EventBridge rule and Lambda function.
-- C. Configure EC2 Image Builder to build an updated golden AMI every weekend. Configure an automated pipeline that replaces all running EC2 instances across all 50 accounts by terminating them and launching new instances from the updated golden AMI within an Auto Scaling group rolling deployment.
-- D. Create an AWS Systems Manager State Manager association in each account that runs the AWS-RunPatchBaseline command every 24 hours on all managed nodes without scheduling or environment separation, immediately installing all available patches and rebooting instances when required.
+- A. Configure an EventBridge rule listening for AWS Health AWS_RISK_CREDENTIALS_EXPOSED events, targeting a Lambda function that calls UpdateAccessKey to deactivate the key and sends an SNS alert.
+- B. Configure an AWS Config rule running every 24 hours to detect IAM users with access keys older than 90 days and trigger an AWS Systems Manager Automation runbook to delete expired keys.
+- C. Deploy Amazon Inspector agents across all developer workstations and laptops to scan local Git repositories every 24 hours for accidentally committed AWS IAM access key strings.
+- D. Configure an account-wide AWS IAM password policy requiring all IAM users to manually rotate their console passwords and programmatic access keys every 24 hours via the IAM console.
 
 
 > [!question]- Ver respuesta y justificación
@@ -1639,10 +1639,10 @@ A financial banking platform operates an active-active multi-region workload acr
 
 ### Opciones de respuesta
 
-- A. Deploy a custom AWS Lambda function triggered by an Amazon EventBridge rule that executes every 60 seconds. In the Lambda code, use the AWS SDK to randomly terminate EC2 instances, detach EBS volumes, and inject simulated network packet loss using iptables commands sent via SSM Run Command.
-- B. Use AWS Systems Manager Patch Manager to simulate infrastructure degradation by scheduling maintenance windows during peak production hours that intentionally reboot database instances and drain ALB target groups without prior notice to the application team.
-- C. Deploy Amazon CloudWatch Synthetics canaries configured to simulate distributed denial-of-service (DDoS) traffic spikes against the application endpoints, while configuring AWS WAF rate-based rules to evaluate whether the application maintains acceptable latency thresholds.
-- D. Use AWS Fault Injection Simulator (AWS FIS). Create FIS experiment templates that define targeted faults (such as CPU stress, network latency, packet loss, and simulated DB failover) across EC2, ECS, and Aurora resources. Configure stop conditions integrated with Amazon CloudWatch alarms to halt experiments automatically if error thresholds are exceeded.
+- A. AWS CloudFormation StackSets, automating consistent deployment of infrastructure templates across multiple AWS accounts and Regions.
+- B. AWS Systems Manager Patch Manager, automating the scheduled installation of operating system and application security patches across fleets.
+- C. Amazon CloudWatch Synthetics, running configurable canary scripts to continuously monitor production REST API endpoints and web latency.
+- D. AWS Fault Injection Simulator (AWS FIS), running controlled chaos experiments with CloudWatch alarm stop conditions to validate resilience.
 
 
 > [!question]- Ver respuesta y justificación
