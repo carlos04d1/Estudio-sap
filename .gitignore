@@ -16,3 +16,7 @@ __pycache__/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Material de estudio (Obsidian) y herramientas: no subir a GitHub
+Estudio-Obsidian/
+tools/
